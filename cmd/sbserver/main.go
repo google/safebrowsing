@@ -248,8 +248,12 @@ Usage: %s -apikey=$APIKEY
 
 `
 
-// unmarshal reads pbResp from req. The mime will either be JSON or ProtoBuf.
-func unmarshal(req *http.Request, pbReq proto.Message) (string, error) {
+// maxRequestBodySize is the maximum allowed size for incoming request bodies.
+const maxRequestBodySize = 4 << 20 // 4 MiB
+
+// unmarshal reads pbReq from req. The mime will either be JSON or ProtoBuf.
+func unmarshal(resp http.ResponseWriter, req *http.Request, pbReq proto.Message) (string, error) {
+	req.Body = http.MaxBytesReader(resp, req.Body, maxRequestBodySize)
 	var mimeType string
 	mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	if err != nil {
@@ -345,7 +349,7 @@ func serveLookups(resp http.ResponseWriter, req *http.Request, sb *safebrowsing.
 
 	// Decode the request message.
 	pbReq := new(pb.FindThreatMatchesRequest)
-	mime, err := unmarshal(req, pbReq)
+	mime, err := unmarshal(resp, req, pbReq)
 	if err != nil {
 		http.Error(resp, err.Error(), http.StatusBadRequest)
 		return
