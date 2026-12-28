@@ -585,6 +585,14 @@ func TestDatabaseUpdate(t *testing.T) {
 	if delay.Seconds() < minDelay || delay.Seconds() > maxDelay {
 		t.Fatalf("update 8, Expected delay %v to be between %v and %v", delay.Seconds(), minDelay, maxDelay)
 	}
+
+	// Later updates: api stays broken, check that backoff stays at the maximum.
+	for i := 9; i <= 80; i++ {
+		delay, _ = db.Update(context.Background(), mockAPI)
+		if i > 13 && delay != maxRetryDelay {
+			t.Fatalf("update %d, got delay %v, want %v", i, delay, maxRetryDelay)
+		}
+	}
 }
 
 func TestDatabaseLookup(t *testing.T) {
