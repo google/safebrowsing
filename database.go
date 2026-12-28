@@ -21,6 +21,7 @@ import (
 	"encoding/gob"
 	"errors"
 	"log"
+	"math"
 	"math/rand"
 	"os"
 	"sync"
@@ -224,10 +225,10 @@ func (db *database) Update(ctx context.Context, api api) (time.Duration, bool) {
 		db.log.Printf("ListUpdate failure (%d): %v", db.updateAPIErrors+1, err)
 		db.setError(err)
 		// backoff strategy: MIN((2**N-1 * 15 minutes) * (RAND + 1), 24 hours)
-		n := 1 << db.updateAPIErrors
-		delay := time.Duration(float64(n) * (rand.Float64() + 1) * float64(baseRetryDelay))
-		if delay > maxRetryDelay {
-			delay = maxRetryDelay
+		// Compare as floats, since the product overflows an int64 after enough failures.
+		delay := maxRetryDelay
+		if d := math.Pow(2, float64(db.updateAPIErrors)) * (rand.Float64() + 1) * float64(baseRetryDelay); d < float64(maxRetryDelay) {
+			delay = time.Duration(d)
 		}
 		db.updateAPIErrors++
 		return delay, false
